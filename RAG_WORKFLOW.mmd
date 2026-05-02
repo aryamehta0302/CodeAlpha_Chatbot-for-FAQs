@@ -1,0 +1,221 @@
+flowchart TB
+    %% =========================================================
+    %% RAG ScaleX End-to-End Workflow (code-accurate as of 2026-05-01)
+    %% =========================================================
+
+    start([Start])
+
+    subgraph entrypoints[Entrypoints]
+        cli[CLI: app.py main()\nargs: --pdf --query --collection --top-k --rerank-top-k --llm-model]
+        ui[UI: streamlit_app.py main()\nSidebar: upload/select PDF, choose model, top-k sliders]
+    end
+
+    start --> cli
+    start --> ui
+
+    %% -----------------------
+    %% Streamlit UI path
+    %% -----------------------
+    ui --> ui_upload{PDF uploaded?}
+    ui_upload -->|Yes| save_pdf[save_uploaded_pdf() -> pdf_uploads/]
+    ui_upload -->|No| list_pdf[list_pdfs()]
+    save_pdf --> list_pdf
+    list_pdf --> choose_pdf[User selects PDF]
+    choose_pdf --> click_run[User clicks Run]
+    click_run --> lazy_import[_get_pipeline_class()\nLazy import app.RAGPipeline]
+
+    lazy_import --> ui_pipe_exists{Pipeline in session_state\nwith same llm_model?}
+    ui_pipe_exists -->|No| ui_init_pipe[Create RAGPipeline(llm_model)]
+    ui_pipe_exists -->|Yes| ui_reuse_pipe[Reuse existing pipeline]
+    ui_init_pipe --> ensure_idx
+    ui_reuse_pipe --> ensure_idx
+
+    ensure_idx{indexed_pdf == selected_pdf?}
+    ensure_idx -->|No| call_index_pdf_ui[pipeline.index_pdf(selected_pdf)]
+    ensure_idx -->|Yes| call_answer_ui[pipeline.answer(question, top_k, rerank_top_k)]
+    call_index_pdf_ui --> call_answer_ui
+    call_answer_ui --> ui_render[Render answer + sources + metrics cards]
+
+    %% -----------------------
+    %% CLI path
+    %% -----------------------
+    cli --> resolve_pdf[_resolve_pdf_path(pdf_arg)]
+    resolve_pdf --> has_arg{--pdf provided?}
+    has_arg -->|Yes| resolve_candidate[Resolve absolute or pdf_uploads relative path]
+    has_arg -->|No| first_pdf[Pick first *.pdf from pdf_uploads]
+    resolve_candidate --> pdf_exists{File exists?}
+    first_pdf --> pdf_exists
+    pdf_exists -->|No| cli_error[Raise FileNotFoundError]
+    pdf_exists -->|Yes| cli_init_pipe[Create RAGPipeline(collection_name, llm_model)]
+
+    cli_init_pipe --> call_index_pdf_cli[pipeline.index_pdf(pdf_path)]
+    call_index_pdf_cli --> call_answer_cli[pipeline.answer(query, top_k, rerank_top_k)]
+    call_answer_cli --> cli_logs[Log answer, sources, metrics]
+
+    %% -----------------------
+    %% Shared pipeline internals
+    %% -----------------------
+    subgraph pipeline[RAGPipeline (app.py)]
+        direction TB
+
+        subgraph ctor[Initialization (__init__)]
+            embedder_init[TextEmbedder\nSentenceTransformer(all-MiniLM-L6-v2)]
+            reranker_init[CrossEncoderReranker\nCrossEncoder(ms-marco-MiniLM-L-6-v2)]
+            set_llm[Store llm_model\ndefault llama3.1]
+            retriever_none[hybrid_retriever = None]
+        end
+
+        subgraph indexing[Indexing Phase: index_pdf()]
+            parse_pdf[parse_pdf(file_path)\nPyMuPDF page extraction + clean_text]
+            parse_out[Output: pages[]\nmetadata: doc_id, page_num]
+
+            chunking[split_into_chunks(pages)\nsemantic-ish sentence/paragraph packing]
+            chunk_out[Output chunk:\nchunk_id, text, metadata{chunk_id,doc_id,page_num,section_id}]
+
+            dedup[deduplicate_chunks(chunks)\nSHA-256 exact dedup]
+            dedup_out[unique_chunks]
+
+            embed_texts[embedder.embed_texts(texts)]
+            build_embedded[Build embedded[]\n{embedding,text,metadata}]
+
+            create_hybrid[HybridRetriever(chunks=unique_chunks,\ncollection_name, embed_query_fn=embedder.embed_query)]
+
+            insert_vec[hybrid_retriever.vector_search.insert_embeddings(embedded)]
+            index_done[Index ready]
+        end
+
+        subgraph querying[Query Phase: answer()]
+            guard_idx{hybrid_retriever is None?}
+            no_index_err[Raise RuntimeError\nCall index_pdf first]
+
+            start_total[Start total timer]
+
+            retr_start[Start retrieval timer]
+            hybrid_retrieve[hybrid_retriever.retrieve(query, top_k, filters)]
+            retr_end[Set retrieval_time_ms]
+
+            rerank_start[Start rerank timer]
+            rerank[reranker.rerank(query, candidates, rerank_top_k)]
+            rerank_end[Set rerank_time_ms]
+
+            compress[compress_context(reranked, max_words=1200)]
+
+            llm_start[Start llm timer]
+            gen[_generate_answer(query, context)]
+            llm_end[Set llm_response_time_ms]
+
+            total_end[Set total_latency_ms]
+            sources[sources = reranked metadata[]]
+            result[Return {query,answer,sources,metrics}]
+        end
+
+        subgraph llm[LLM Generation: _generate_answer()]
+            ollama_import{ollama.chat import available?}
+            no_ollama_msg[Return fallback message:\nInstall ollama package / ensure server running]
+
+            prompt_build[Build grounded prompt\n(Context + Question + instruction)]
+            chat_call[chat(model=llm_model, messages=[user prompt])]
+            chat_fail{Exception?}
+            llm_fail_msg[Return "LLM call failed: ..."]
+            parse_resp[Parse response.message.content\n(or dict fallback)]
+        end
+    end
+
+    %% connect entry paths into shared internals
+    call_index_pdf_ui --> parse_pdf
+    call_index_pdf_cli --> parse_pdf
+    call_answer_ui --> guard_idx
+    call_answer_cli --> guard_idx
+
+    %% indexing sequence
+    parse_pdf --> parse_out --> chunking --> chunk_out --> dedup --> dedup_out --> embed_texts --> build_embedded --> create_hybrid --> insert_vec --> index_done
+
+    %% query sequence
+    guard_idx -->|Yes| no_index_err
+    guard_idx -->|No| start_total --> retr_start --> hybrid_retrieve --> retr_end --> rerank_start --> rerank --> rerank_end --> compress --> llm_start --> gen --> llm_end --> total_end --> sources --> result
+
+    %% llm internals
+    gen --> ollama_import
+    ollama_import -->|No| no_ollama_msg
+    ollama_import -->|Yes| prompt_build --> chat_call --> chat_fail
+    chat_fail -->|Yes| llm_fail_msg
+    chat_fail -->|No| parse_resp
+
+    %% -----------------------
+    %% Hybrid retrieval internals
+    %% -----------------------
+    subgraph hybrid_detail[HybridRetriever.retrieve() internals]
+        bm25[BM25Retriever.search(query, top_k)]
+        query_emb[embed_query_fn(query)]
+        vsearch[VectorSearch.search(query_embedding, top_k, filters)]
+        rrf[reciprocal_rank_fusion(bm25_results, vector_results, k=60, top_n=top_k)]
+
+        bm25 --> rrf
+        query_emb --> vsearch --> rrf
+    end
+
+    hybrid_retrieve --> bm25
+    rrf --> retr_end
+
+    %% -----------------------
+    %% Vector search behavior
+    %% -----------------------
+    subgraph vector_detail[VectorSearch internals]
+        qdrant_check[Init QdrantClient(host=localhost,port=6333)\nProbe availability]
+        qdrant_ok{Qdrant available?}
+
+        ensure_coll[_ensure_collection(vector_size)\nCOSINE distance]
+        upsert_qdrant[Upsert PointStruct(id=chunk_id, vector, payload)]
+
+        keep_memory[Store points in _in_memory_points]
+        mem_cosine[NumPy cosine similarity scan + optional metadata filter]
+
+        qdrant_query[Qdrant search with optional metadata filter\nFieldCondition(metadata.key==value)]
+        norm_result[Return normalized list\n{text, metadata, score}]
+
+        qdrant_check --> qdrant_ok
+        qdrant_ok -->|Yes| ensure_coll --> upsert_qdrant
+        qdrant_ok -->|No| keep_memory
+
+        qdrant_ok -->|Yes (query)| qdrant_query --> norm_result
+        qdrant_ok -->|No (query)| mem_cosine --> norm_result
+    end
+
+    insert_vec --> qdrant_check
+    vsearch --> qdrant_query
+    vsearch --> mem_cosine
+
+    %% -----------------------
+    %% Observability and outputs
+    %% -----------------------
+    subgraph observability[Observability]
+        m1[retrieval_time_ms]
+        m2[rerank_time_ms]
+        m3[llm_response_time_ms]
+        m4[total_latency_ms]
+        logs[LOGGER.info stage logs in app.py]
+    end
+
+    retr_end --> m1
+    rerank_end --> m2
+    llm_end --> m3
+    total_end --> m4
+    total_end --> logs
+
+    result --> out_answer[Answer text]
+    result --> out_sources[Source metadata list]
+    result --> out_metrics[Latency metrics dict]
+
+    %% -----------------------
+    %% Supporting / optional modules in repo
+    %% -----------------------
+    subgraph optional[Present in repo (currently not wired in main runtime path)]
+        cache_mod[cache/redis_cache.py\nRedisCache set/get with TTL]
+        mmr_mod[context/mmr.py\nmmr_rerank() diversity reranking]
+        eval_mod[evaluation/ragas_eval.py\nsummarize_latency_runs + summarize_answer_quality]
+    end
+
+    query_emb -. optional integration .-> cache_mod
+    rerank -. optional diversity step .-> mmr_mod
+    out_metrics -. offline eval input .-> eval_mod
+    out_answer -. offline eval input .-> eval_mod

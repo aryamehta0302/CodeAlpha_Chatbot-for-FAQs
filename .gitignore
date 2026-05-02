@@ -1,0 +1,7 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.streamlit/*.log
+streamlit.log
+pdf_uploads/*.pdf

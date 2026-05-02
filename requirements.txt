@@ -1,0 +1,46 @@
+# --- Core RAG ---
+langchain
+langchain-community
+llama-index
+
+# --- Local LLM (Ollama) ---
+ollama
+
+# --- Embeddings (local) ---
+sentence-transformers
+transformers
+torch
+
+# --- PDF Processing ---
+pymupdf
+pdfplumber
+
+# --- Vector DB (local scalable option) ---
+qdrant-client
+
+# --- Sparse Retrieval (BM25) ---
+rank-bm25
+
+# --- Reranker (Cross Encoder) ---
+sentence-transformers
+
+# --- Data Handling ---
+numpy
+pandas
+
+# --- API / Backend ---
+fastapi
+uvicorn
+
+# --- Caching ---
+redis
+
+# --- Evaluation ---
+ragas
+
+# --- Utils ---
+tqdm
+python-dotenv
+
+# --- Optional UI ---
+streamlit
