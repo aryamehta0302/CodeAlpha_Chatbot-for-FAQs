@@ -20,6 +20,7 @@ Returns:
 import argparse
 import logging
 import os
+import re
 import time
 from dataclasses import asdict, dataclass
 from typing import Dict, List, Optional
@@ -40,6 +41,50 @@ except Exception:  # pragma: no cover
 
 LOGGER = logging.getLogger("rag_pipeline")
 DEFAULT_PDF_UPLOADS_DIR = "pdf_uploads"
+
+# ---------------------------------------------------------------------------
+# Broad-query detection
+# ---------------------------------------------------------------------------
+_BROAD_QUERY_PATTERNS = re.compile(
+    r"\b(summarize|summarise|summary|overview|all\s+tasks|what\s+are\s+the\s+tasks"
+    r"|what\s+topics|topics\s+covered|explain\s+(the\s+)?document|what\s+is\s+this\s+about"
+    r"|list\s+(all|every|the)\s+\w+|everything|entire|full\s+document"
+    r"|important\s+points|key\s+(points|takeaways|deadlines)"
+    r"|main\s+(points|topics|sections)|describe\s+(the\s+)?document)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_broad_query(query: str) -> bool:
+    """Return True if the query is a broad/summary-style question."""
+    return bool(_BROAD_QUERY_PATTERNS.search(query))
+
+
+def _diversify_by_page(chunks: list, max_per_page: int = 3) -> list:
+    """Re-order chunks so no single page/section dominates the context.
+
+    Keeps chunk relevance order within each page but interleaves pages
+    so the LLM sees content from across the document.
+    """
+    from collections import OrderedDict
+
+    page_buckets: OrderedDict[int, list] = OrderedDict()
+    for chunk in chunks:
+        page = -1
+        if isinstance(chunk, dict):
+            meta = chunk.get("metadata", {})
+            if isinstance(meta, dict):
+                page = meta.get("page_num", meta.get("page", -1))
+        page_buckets.setdefault(page, []).append(chunk)
+
+    # Round-robin across pages, up to max_per_page from each
+    diversified: list = []
+    for _ in range(max_per_page):
+        for page, bucket in page_buckets.items():
+            if bucket:
+                diversified.append(bucket.pop(0))
+
+    return diversified
 
 
 @dataclass
@@ -104,13 +149,49 @@ class RAGPipeline:
         if chat is None:
             return "Ollama package is not available. Install 'ollama' and ensure server is running."
 
+        # Defensive validation: ensure strings
+        if context is None:
+            context = ""
+        if not isinstance(context, str):
+            context = str(context)
+        if query is None or (isinstance(query, str) and not query.strip()):
+            LOGGER.warning("Empty query passed to _generate_answer")
+            return "No query provided."
+
+        is_broad = _is_broad_query(query)
+
         prompt = (
-            "You are a helpful assistant. Answer using the provided context. "
-            "If the context is insufficient, say so clearly.\n\n"
-            f"Context:\n{context}\n\n"
-            f"Question: {query}\n"
+            "You are an AI FAQ assistant.\n"
+            "Answer ONLY using the provided document context below.\n"
+            "Do NOT invent, assume, or add any information beyond what is explicitly stated in the context.\n"
+            "Keep your answer concise, factual, and directly relevant to the question.\n"
+        )
+        if is_broad:
+            prompt += (
+                "The question asks for an overview, summary, or complete listing.\n"
+                "Include EVERY major section, task, or topic found in the context.\n"
+                "Do NOT omit any items — list all of them.\n"
+            )
+        prompt += (
+            "If the answer is not present in the context, respond exactly with:\n"
+            "'I could not find that information in the document.'\n"
+            "\n"
+            "Context:\n"
+            f"{context}\n"
+            "\n"
+            "Question:\n"
+            f"{query}\n"
+            "\n"
             "Answer:"
         )
+
+        # Log prompt preview and length for debugging
+        try:
+            preview = prompt[:1000].replace('\n', ' ') if prompt else ''
+            LOGGER.debug("Final prompt preview: %s", preview)
+            LOGGER.debug("Final prompt length: %d", len(prompt))
+        except Exception:
+            LOGGER.debug("Could not compute prompt preview/length")
 
         try:
             response = chat(
@@ -138,6 +219,13 @@ class RAGPipeline:
         if self.hybrid_retriever is None:
             raise RuntimeError("No index found. Call index_pdf() before answering queries.")
 
+        # Boost retrieval breadth for broad / summary-style queries
+        broad = _is_broad_query(query)
+        if broad:
+            top_k = max(top_k, 40)
+            rerank_top_k = max(rerank_top_k, 12)
+            LOGGER.info("Broad query detected — boosted top_k=%s, rerank_top_k=%s", top_k, rerank_top_k)
+
         metrics = LatencyMetrics()
         total_start = time.perf_counter()
 
@@ -150,8 +238,49 @@ class RAGPipeline:
         reranked = self.reranker.rerank(query=query, candidate_chunks=candidates, top_k=rerank_top_k)
         metrics.rerank_time_ms = (time.perf_counter() - rerank_start) * 1000
         LOGGER.info("Rerank completed in %.2f ms (%s chunks)", metrics.rerank_time_ms, len(reranked))
+        LOGGER.info("Retrieved candidates: %s, Reranked chunks: %s", len(candidates), len(reranked))
 
-        context = compress_context(reranked, max_words=1200)
+        # Diversify reranked chunks for broad queries so multiple pages are represented
+        if broad:
+            reranked = _diversify_by_page(reranked, max_per_page=3)
+            LOGGER.info("Post-diversification chunks: %s", len(reranked))
+
+        # Safely extract text from reranked chunks
+        valid_texts = []
+        for chunk in reranked:
+            text = ""
+            if isinstance(chunk, dict):
+                text = chunk.get("text") or chunk.get("content") or ""
+            else:
+                try:
+                    text = str(chunk or "")
+                except Exception:
+                    text = ""
+            if text and isinstance(text, str) and text.strip():
+                valid_texts.append(text.strip())
+
+        LOGGER.info("Valid reranked text chunks: %s", len(valid_texts))
+
+        if not valid_texts:
+            LOGGER.warning("No valid context extracted from reranked chunks")
+            answer_text = "No relevant information was found in the indexed document."
+            metrics.llm_response_time_ms = 0.0
+            metrics.total_latency_ms = (time.perf_counter() - total_start) * 1000
+
+            sources = [chunk.get("metadata", {}) for chunk in reranked]
+            return {
+                "query": query,
+                "answer": answer_text,
+                "sources": sources,
+                "metrics": asdict(metrics),
+            }
+
+        # normalize for compressor — broader context budget for broad queries
+        normalized_chunks = [{"text": t} for t in valid_texts]
+        max_words = 2000 if broad else 1200
+        context = compress_context(normalized_chunks, max_words=max_words) or ""
+
+        LOGGER.info("Compressed context length: %s", len(context))
 
         llm_start = time.perf_counter()
         answer_text = self._generate_answer(query=query, context=context)

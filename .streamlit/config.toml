@@ -8,3 +8,10 @@ gatherUsageStats = false
 
 [client]
 showErrorDetails = true
+
+[theme]
+primaryColor = "#6366f1"
+backgroundColor = "#09090b"
+secondaryBackgroundColor = "#18181b"
+textColor = "#e5e2e1"
+font = "sans serif"

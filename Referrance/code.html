@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>RAG-ScaleX Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@450&amp;family=Geist:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #141313;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-container-high": "#2b2a2a",
+                        "inverse-surface": "#e5e2e1",
+                        "surface-container-lowest": "#0e0e0e",
+                        "primary-fixed-dim": "#c8c6c8",
+                        "surface-container-low": "#1c1b1b",
+                        "on-error": "#690005",
+                        "secondary-fixed-dim": "#c8c6c9",
+                        "on-tertiary": "#352f2f",
+                        "on-background": "#e5e2e1",
+                        "on-surface-variant": "#c8c5ca",
+                        "surface-tint": "#c8c6c8",
+                        "on-secondary-fixed": "#1b1b1e",
+                        "inverse-primary": "#5f5e60",
+                        "secondary-fixed": "#e4e1e5",
+                        "on-secondary-fixed-variant": "#47464a",
+                        "primary-fixed": "#e5e1e4",
+                        "tertiary-container": "#0c0808",
+                        "surface-variant": "#353434",
+                        "on-primary-fixed": "#1c1b1d",
+                        "error-container": "#93000a",
+                        "error": "#ffb4ab",
+                        "inverse-on-surface": "#313030",
+                        "surface-bright": "#3a3939",
+                        "surface-dim": "#141313",
+                        "tertiary": "#cec4c4",
+                        "on-surface": "#e5e2e1",
+                        "on-tertiary-fixed-variant": "#4c4545",
+                        "on-secondary-container": "#b6b4b8",
+                        "surface-container-highest": "#353434",
+                        "primary-container": "#09090b",
+                        "on-secondary": "#303033",
+                        "outline-variant": "#47464a",
+                        "outline": "#919095",
+                        "secondary": "#c8c6c9",
+                        "on-error-container": "#ffdad6",
+                        "background": "#141313",
+                        "on-primary-container": "#7a787b",
+                        "surface-container": "#201f1f",
+                        "primary": "#c8c6c8",
+                        "surface": "#141313",
+                        "tertiary-fixed": "#ebe0df",
+                        "on-tertiary-container": "#7f7777",
+                        "secondary-container": "#47464a",
+                        "on-primary": "#313032",
+                        "tertiary-fixed-dim": "#cec4c4",
+                        "on-tertiary-fixed": "#1f1a1a",
+                        "on-primary-fixed-variant": "#474649"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "xs": "0.25rem",
+                        "xl": "2.5rem",
+                        "container-margin": "2rem",
+                        "sm": "0.5rem",
+                        "md": "1rem",
+                        "lg": "1.5rem",
+                        "gutter": "1rem",
+                        "base": "4px"
+                    },
+                    "fontFamily": {
+                        "body-sm": ["Inter"],
+                        "label-caps": ["Inter"],
+                        "mono-code": ["JetBrains Mono"],
+                        "display-lg": ["Geist"],
+                        "headline-sm": ["Geist"],
+                        "body-md": ["Inter"],
+                        "headline-sm-mobile": ["Geist"]
+                    },
+                    "fontSize": {
+                        "body-sm": ["13px", {"lineHeight": "18px", "fontWeight": "400"}],
+                        "label-caps": ["11px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                        "mono-code": ["13px", {"lineHeight": "20px", "fontWeight": "450"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+                        "headline-sm": ["24px", {"lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "500"}],
+                        "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                        "headline-sm-mobile": ["20px", {"lineHeight": "28px", "fontWeight": "500"}]
+                    }
+                },
+            },
+        }
+    </script>
+</head>
+<body class="bg-background text-on-background font-body-md selection:bg-primary/30 selection:text-primary">
+<!-- TopNavBar -->
+<header class="bg-background text-primary flex justify-between items-center w-full px-lg h-16 fixed top-0 z-50 border-b border-outline-variant dark:border-outline-variant flat no shadows">
+<div class="flex items-center gap-md">
+<h1 class="font-headline-sm text-headline-sm font-bold text-on-background dark:text-on-background">RAG-ScaleX</h1>
+<div class="hidden md:flex ml-lg items-center bg-surface-container-low px-sm py-xs rounded border border-outline-variant w-96">
+<span class="material-symbols-outlined text-on-surface-variant text-sm" data-icon="search">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-body-sm w-full placeholder:text-on-surface-variant" placeholder="Global system search..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-md">
+<button class="material-symbols-outlined hover:bg-surface-container transition-colors duration-200 p-xs rounded" data-icon="settings">settings</button>
+<div class="h-8 w-8 rounded-full bg-surface-variant flex items-center justify-center border border-outline-variant">
+<img alt="User Profile" class="h-full w-full rounded-full" src="https://lh3.googleusercontent.com/aida-public/AB6AXuALxLD0oao_BGuoIWlybM222jbYh59pnzvOEtErwx2qmiOj7W38awPLKoLtnTX8IB6AhnLgaRS0cNqK7R98gz2Dek-QloQJhNXXvrYCwOJ_WEx1WCSPVxSU-FBCccbvcVoe4Zx5bCflF-ECWwnHs7H8NFfrO1a6XHodMMFKFccbbuU0NhFSr0spD9Yr-udYzhMDLt8Iyh-JuW5CUF-jb-NaJDk_J8mcaD0g7O0rQ36zxBmlDyu3K7o7A8pyFS8uRjALyywNQbz373HE"/>
+</div>
+</div>
+</header>
+<!-- SideNavBar (Left) -->
+<aside class="fixed left-0 top-16 h-[calc(100vh-64px)] w-64 bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant flex flex-col gap-sm p-md z-40">
+<div class="mb-md">
+<div class="flex items-center gap-sm mb-xs">
+<span class="material-symbols-outlined text-primary" data-icon="terminal">terminal</span>
+<span class="font-headline-sm text-headline-sm font-bold text-on-surface">RAG-ScaleX</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant opacity-70 px-base">v1.0.4-prod</p>
+</div>
+<button class="w-full bg-[#6366f1] text-white py-sm px-md rounded-lg flex items-center justify-center gap-sm font-body-md transition-all hover:brightness-110 mb-md">
+<span class="material-symbols-outlined text-sm" data-icon="upload">upload</span>
+            Upload PDF
+        </button>
+<nav class="flex flex-col gap-xs">
+<a class="flex items-center gap-sm p-sm bg-secondary-container text-on-secondary-container font-medium rounded-lg transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="folder_open">folder_open</span>
+<span class="font-body-sm text-body-sm">Document Library</span>
+</a>
+<a class="flex items-center gap-sm p-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="picture_as_pdf">picture_as_pdf</span>
+<span class="font-body-sm text-body-sm">Uploaded PDFs</span>
+</a>
+<a class="flex items-center gap-sm p-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="history">history</span>
+<span class="font-body-sm text-body-sm">Recent Queries</span>
+</a>
+<a class="flex items-center gap-sm p-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined" data-icon="layers">layers</span>
+<span class="font-body-sm text-body-sm">Collections</span>
+</a>
+<a class="flex items-center gap-sm p-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all duration-150 ease-in-out mt-md" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="font-body-sm text-body-sm">Settings</span>
+</a>
+</nav>
+</aside>
+<!-- SideNavBar (Right) - Performance Metrics -->
+<aside class="fixed right-0 top-16 h-[calc(100vh-64px)] w-72 bg-surface-container-low border-l border-outline-variant flex flex-col gap-sm p-md z-40 overflow-y-auto">
+<div class="mb-md">
+<span class="font-label-caps text-label-caps text-on-surface-variant block mb-base">Live Engine Data</span>
+<div class="flex items-center gap-sm">
+<span class="material-symbols-outlined text-primary text-md" data-icon="monitoring">monitoring</span>
+<span class="font-headline-sm text-headline-sm font-bold text-on-surface leading-tight">Performance</span>
+</div>
+</div>
+<div class="space-y-md">
+<div class="p-sm rounded bg-surface-container hover:bg-surface-container-high transition-colors duration-200">
+<div class="flex justify-between items-center mb-xs">
+<span class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-xs">
+<span class="material-symbols-outlined text-xs" data-icon="timer">timer</span> Latency
+                    </span>
+<span class="text-primary font-bold font-mono-code">42ms</span>
+</div>
+<div class="w-full bg-surface-variant h-1 rounded-full overflow-hidden">
+<div class="bg-primary h-full w-[15%]"></div>
+</div>
+</div>
+<div class="p-sm rounded bg-surface-container hover:bg-surface-container-high transition-colors duration-200">
+<div class="flex justify-between items-center mb-xs">
+<span class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-xs">
+<span class="material-symbols-outlined text-xs" data-icon="link">link</span> Sources Found
+                    </span>
+<span class="text-on-surface font-bold font-mono-code">12</span>
+</div>
+<div class="w-full bg-surface-variant h-1 rounded-full overflow-hidden">
+<div class="bg-secondary h-full w-[60%]"></div>
+</div>
+</div>
+<div class="p-sm rounded bg-surface-container hover:bg-surface-container-high transition-colors duration-200">
+<div class="flex justify-between items-center mb-xs">
+<span class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-xs">
+<span class="material-symbols-outlined text-xs" data-icon="segment">segment</span> Chunks
+                    </span>
+<span class="text-on-surface font-bold font-mono-code">244</span>
+</div>
+<div class="w-full bg-surface-variant h-1 rounded-full overflow-hidden">
+<div class="bg-tertiary h-full w-[45%]"></div>
+</div>
+</div>
+<div class="pt-md border-t border-outline-variant mt-xl">
+<span class="font-label-caps text-label-caps text-on-surface-variant block mb-sm">Active Nodes</span>
+<div class="space-y-xs">
+<div class="flex items-center justify-between p-xs text-body-sm">
+<span class="flex items-center gap-xs"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Node_US_East</span>
+<span class="text-on-surface-variant font-mono-code">OK</span>
+</div>
+<div class="flex items-center justify-between p-xs text-body-sm">
+<span class="flex items-center gap-xs"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Redis_Cache</span>
+<span class="text-on-surface-variant font-mono-code">OK</span>
+</div>
+<div class="flex items-center justify-between p-xs text-body-sm">
+<span class="flex items-center gap-xs"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Vector_Sync</span>
+<span class="text-on-surface-variant font-mono-code">92%</span>
+</div>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="ml-64 mr-72 mt-16 p-lg min-h-screen">
+<div class="max-w-6xl mx-auto">
+<!-- Header -->
+<header class="flex justify-between items-end mb-xl">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-xs">Welcome back, Architect.</h2>
+<p class="text-on-surface-variant font-body-md">Operational status: All retrieval nodes active and synchronized.</p>
+</div>
+<button class="bg-[#6366f1] text-white px-lg py-sm rounded-lg flex items-center gap-sm font-body-md hover:brightness-110 shadow-lg shadow-primary/10">
+<span class="material-symbols-outlined text-sm" data-icon="add">add</span>
+                    New Query
+                </button>
+</header>
+<!-- Metrics Grid -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-md mb-xl">
+<div class="bg-surface-container-low border border-outline-variant p-md rounded-xl hover:border-primary/40 transition-colors">
+<span class="font-label-caps text-label-caps text-on-surface-variant uppercase">Total Documents</span>
+<div class="flex items-center justify-between mt-sm">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">1,284</span>
+<span class="material-symbols-outlined text-on-surface-variant opacity-30" data-icon="description">description</span>
+</div>
+</div>
+<div class="bg-surface-container-low border border-outline-variant p-md rounded-xl hover:border-primary/40 transition-colors">
+<span class="font-label-caps text-label-caps text-on-surface-variant uppercase">Chunks Indexed</span>
+<div class="flex items-center justify-between mt-sm">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">142k</span>
+<span class="material-symbols-outlined text-on-surface-variant opacity-30" data-icon="database">database</span>
+</div>
+</div>
+<div class="bg-surface-container-low border border-outline-variant p-md rounded-xl hover:border-primary/40 transition-colors">
+<span class="font-label-caps text-label-caps text-on-surface-variant uppercase">Retrieval Latency</span>
+<div class="flex items-center justify-between mt-sm">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">42ms</span>
+<span class="material-symbols-outlined text-on-surface-variant opacity-30" data-icon="bolt">bolt</span>
+</div>
+</div>
+<div class="bg-surface-container-low border border-outline-variant p-md rounded-xl hover:border-primary/40 transition-colors">
+<span class="font-label-caps text-label-caps text-on-surface-variant uppercase">Cache Hit Rate</span>
+<div class="flex items-center justify-between mt-sm">
+<span class="font-headline-sm text-headline-sm text-on-surface font-bold">92.4%</span>
+<span class="material-symbols-outlined text-on-surface-variant opacity-30" data-icon="cached">cached</span>
+</div>
+</div>
+</div>
+<!-- Workspace Interface -->
+<div class="bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden flex flex-col h-[600px]">
+<!-- Workspace Tabs/Options -->
+<div class="border-b border-outline-variant px-md py-sm flex items-center justify-between bg-surface-container-lowest">
+<div class="flex gap-md">
+<button class="text-primary font-bold border-b-2 border-primary py-xs font-body-sm">Hybrid Search</button>
+<button class="text-on-surface-variant hover:text-on-surface py-xs font-body-sm">Vector Only</button>
+<button class="text-on-surface-variant hover:text-on-surface py-xs font-body-sm">BM25</button>
+</div>
+<div class="flex items-center gap-sm">
+<span class="font-label-caps text-label-caps text-on-surface-variant">Model: GPT-4-RAG-Optimized</span>
+<span class="material-symbols-outlined text-on-surface-variant text-sm" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+<!-- Chat/Conversation Area -->
+<div class="flex-1 overflow-y-auto p-lg space-y-xl">
+<!-- User Question -->
+<div class="flex gap-md max-w-3xl">
+<div class="h-8 w-8 rounded bg-surface-variant flex items-center justify-center border border-outline-variant shrink-0">
+<span class="material-symbols-outlined text-xs" data-icon="person">person</span>
+</div>
+<div class="space-y-sm">
+<p class="font-body-md text-on-surface">What are the key scalability limitations discussed in the Q3 engineering reports?</p>
+</div>
+</div>
+<!-- AI Response Container -->
+<div class="flex gap-md">
+<div class="h-8 w-8 rounded bg-primary-container border border-primary/20 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary text-xs" data-icon="auto_awesome">auto_awesome</span>
+</div>
+<div class="flex-1 space-y-lg max-w-4xl">
+<!-- Retrieved Context -->
+<div class="space-y-sm">
+<span class="font-label-caps text-label-caps text-on-surface-variant block">Retrieved Context (3 Sources)</span>
+<div class="flex gap-sm overflow-x-auto pb-sm">
+<div class="bg-surface-container-high border border-outline-variant p-sm rounded-lg min-w-[240px] flex-shrink-0">
+<div class="flex items-center gap-xs mb-xs">
+<span class="material-symbols-outlined text-xs text-on-surface-variant" data-icon="picture_as_pdf">picture_as_pdf</span>
+<span class="font-body-sm text-body-sm font-medium">Q3_Ops_Report.pdf</span>
+</div>
+<p class="text-[11px] leading-relaxed text-on-surface-variant italic">"...current indexing pipeline hits threshold at 200 concurrent requests, resulting in shard latency..."</p>
+</div>
+<div class="bg-surface-container-high border border-outline-variant p-sm rounded-lg min-w-[240px] flex-shrink-0">
+<div class="flex items-center gap-xs mb-xs">
+<span class="material-symbols-outlined text-xs text-on-surface-variant" data-icon="picture_as_pdf">picture_as_pdf</span>
+<span class="font-body-sm text-body-sm font-medium">Scale_Analysis_v2.pdf</span>
+</div>
+<p class="text-[11px] leading-relaxed text-on-surface-variant italic">"...node synchronization issues observed when scaling beyond 48 compute clusters in East-1 region..."</p>
+</div>
+<div class="bg-surface-container-high border border-outline-variant p-sm rounded-lg min-w-[240px] flex-shrink-0 opacity-50">
+<div class="flex items-center gap-xs mb-xs">
+<span class="material-symbols-outlined text-xs text-on-surface-variant" data-icon="description">description</span>
+<span class="font-body-sm text-body-sm font-medium">Arch_Review_Draft.txt</span>
+</div>
+<p class="text-[11px] leading-relaxed text-on-surface-variant italic">"...re-indexing cycles are taking 15% longer than Q2 due to unoptimized vector compression..."</p>
+</div>
+</div>
+</div>
+<!-- Generated Answer -->
+<div class="bg-surface-container-high/30 p-md rounded-xl border border-outline-variant/30">
+<p class="text-on-surface font-body-md leading-relaxed space-y-md">
+                                    Based on the Q3 engineering reports, the key scalability limitations are centered around three primary areas:
+                                </p>
+<ul class="list-disc ml-md mt-md space-y-sm text-on-surface-variant font-body-sm">
+<li><strong>Concurrency Bottlenecks:</strong> The indexing pipeline currently reaches its limit at <span class="text-primary font-mono-code">200 concurrent requests</span>, leading to increased shard latency <span class="bg-surface-container px-xs rounded cursor-help" title="Source: Q3_Ops_Report.pdf">[1]</span>.</li>
+<li><strong>Cluster Synchronization:</strong> Issues emerge when scaling past <span class="text-primary font-mono-code">48 compute clusters</span>, specifically affecting regional consistency in East-1 <span class="bg-surface-container px-xs rounded cursor-help" title="Source: Scale_Analysis_v2.pdf">[2]</span>.</li>
+<li><strong>Index Bloat:</strong> Re-indexing operations have seen a <span class="text-primary font-mono-code">15% time increase</span>, attributed to suboptimal vector compression protocols <span class="bg-surface-container px-xs rounded cursor-help" title="Source: Arch_Review_Draft.txt">[3]</span>.</li>
+</ul>
+<div class="mt-md pt-md border-t border-outline-variant/20 flex gap-sm">
+<button class="text-[11px] font-medium bg-surface-container hover:bg-surface-container-high px-sm py-xs rounded flex items-center gap-xs">
+<span class="material-symbols-outlined text-[14px]" data-icon="thumb_up">thumb_up</span>
+</button>
+<button class="text-[11px] font-medium bg-surface-container hover:bg-surface-container-high px-sm py-xs rounded flex items-center gap-xs">
+<span class="material-symbols-outlined text-[14px]" data-icon="content_copy">content_copy</span>
+</button>
+<button class="text-[11px] font-medium bg-surface-container hover:bg-surface-container-high px-sm py-xs rounded flex items-center gap-xs">
+<span class="material-symbols-outlined text-[14px]" data-icon="refresh">refresh</span> Regenerate
+                                    </button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Input Area -->
+<div class="p-md bg-surface-container-lowest border-t border-outline-variant">
+<div class="relative flex items-center">
+<textarea class="w-full bg-[#09090b] border border-outline-variant rounded-lg p-md pr-xl font-mono-code text-body-sm focus:border-[#6366f1] focus:ring-1 focus:ring-[#6366f1] resize-none" placeholder="Ask your documents anything..." rows="1"></textarea>
+<button class="absolute right-md text-primary hover:text-white transition-colors">
+<span class="material-symbols-outlined" data-icon="send">send</span>
+</button>
+</div>
+<div class="flex gap-md mt-sm px-xs">
+<div class="flex items-center gap-xs text-[10px] text-on-surface-variant uppercase tracking-wider">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Cross Encoder Reranking
+                        </div>
+<div class="flex items-center gap-xs text-[10px] text-on-surface-variant uppercase tracking-wider">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Context Compression
+                        </div>
+<div class="flex items-center gap-xs text-[10px] text-on-surface-variant uppercase tracking-wider">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Redis Cache: Active
+                        </div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Visual Polish: Background Grid Effect -->
+<div class="fixed inset-0 pointer-events-none opacity-[0.03] z-0" style="background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 40px 40px;"></div>
+<script>
+        // Simple micro-interaction for the textarea auto-resize
+        const textarea = document.querySelector('textarea');
+        textarea.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+
+        // Simulating loading state for metrics
+        document.querySelectorAll('.font-mono-code').forEach(el => {
+            el.addEventListener('mouseenter', () => {
+                el.classList.add('text-primary');
+            });
+            el.addEventListener('mouseleave', () => {
+                if (!el.classList.contains('text-primary-fixed-dim')) {
+                    el.classList.remove('text-primary');
+                }
+            });
+        });
+    </script>
+</body></html>

@@ -5,3 +5,5 @@ __pycache__/
 .streamlit/*.log
 streamlit.log
 pdf_uploads/*.pdf
+cache/
+.debug_*
